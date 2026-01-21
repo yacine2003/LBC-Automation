@@ -11,8 +11,13 @@ import asyncio
 import os
 import glob
 from pathlib import Path
+import importlib.util
 import importlib
 import sys
+from gsheet_manager import get_accounts
+from email_service import fetch_recent_emails
+from config import SHEET_NAME
+
 
 app = FastAPI(title="LBC Automation API")
 
@@ -42,6 +47,11 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+# Modèle pour l'ouverture de compte
+class OpenAccountRequest(BaseModel):
+    email: str
+    ip_confirmed: bool = False
+
 # Modèle de configuration
 class AccountCredentials(BaseModel):
     email: str
@@ -57,6 +67,149 @@ class ConfigData(BaseModel):
     real_posting: bool = True
     browser_mode: str = "minimized"
     captcha_wait: int = 300
+
+# Endpoints API pour la Boîte de Réception
+@app.get("/api/inbox")
+async def get_inbox():
+    """
+    Récupère les emails de tous les comptes configurés dans le Google Sheet.
+    """
+    config_file = BASE_PATH / "config.env"
+    sheet_name = "LBC-Automation"
+    
+    # Essayer de lire le nom du sheet depuis la config
+    if config_file.exists():
+        with open(config_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                if "GOOGLE_SHEET_NAME" in line:
+                    sheet_name = line.split('=')[1].strip()
+                    break
+    
+    # 1. Récupérer les comptes depuis le GSheet
+    accounts = get_accounts(sheet_name)
+    
+    # 2. Si pas de comptes, retourner une liste vide
+    if not accounts:
+        print("[Inbox] Aucun compte trouvé dans le Google Sheet.")
+        return {"emails": [], "is_mock": False, "message": "Aucun compte configuré"}
+        
+    # 3. Récupérer les vrais emails
+    try:
+        emails = fetch_recent_emails(accounts)
+        return {"emails": emails, "is_mock": False}
+    except Exception as e:
+        print(f"[Inbox] Erreur globale: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Endpoints de configuration
+@app.get("/api/get-emails")
+async def get_emails_list():
+    """Récupère la liste des comptes depuis le GSheet"""
+    try:
+        # On lit le sheet name depuis la config ou par défaut
+        # Ici on utilise SHEET_NAME importé de config (qui vient de env)
+        accounts = get_accounts(SHEET_NAME)
+        
+        # On retourne une version sans mot de passe pour le front
+        safe_accounts = []
+        for acc in accounts:
+            safe_accounts.append({
+                "email": acc.get("Email", ""),
+                "status": "Prêt",  # On pourrait vérifier si un fichier session existe
+                "last_active": "-"
+            })
+        return {"accounts": safe_accounts}
+    except Exception as e:
+        print(f"Error getting emails: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class OpenAccountRequest(BaseModel):
+    email: str
+    ip_confirmed: bool = False
+
+@app.post("/api/open-account")
+async def open_account_endpoint(request: OpenAccountRequest):
+    """Ouvre un navigateur pour le compte spécifié"""
+    if not request.ip_confirmed:
+        raise HTTPException(status_code=400, detail="Confirmation IP requise")
+    
+    print(f"[API] Demande ouverture compte : {request.email}")
+    
+    # 1. Récupérer les identifiants depuis le Sheet
+    try:
+        sheet_name = "LBC-Automation"
+        config_file = BASE_PATH / "config.env"
+        if config_file.exists():
+            with open(config_file, 'r', encoding='utf-8') as f:
+                for line in f:
+                    if "GOOGLE_SHEET_NAME" in line:
+                        sheet_name = line.split('=')[1].strip()
+        
+        accounts = get_accounts(sheet_name)
+        target_account = None
+        
+        for acc in accounts:
+            if acc.get("Email") == request.email:
+                # Mapper les champs du GSheet vers ce que bot_engine attend
+                # Bot engine attend: {'email':..., 'password':...}
+                # GSheet a: Email, Mail_Password, LBC_Password
+                # Pour se connecter au site Leboncoin, on utilise LBC_Password
+                target_account = {
+                    "email": acc.get("Email"),
+                    "password": acc.get("LBC_Password") 
+                }
+                break
+        
+        if not target_account:
+            raise HTTPException(status_code=404, detail=f"Compte {request.email} non trouvé dans l'onglet COMPTES du Google Sheet")
+            
+        # 2. Lancer le navigateur en tâche de fond
+        loop = asyncio.get_event_loop()
+        
+        def launch_browser_task():
+            poster = LBCPoster(account=target_account)
+            poster.open_only()
+            
+        # On utilise to_thread pour ne pas bloquer l'event loop, 
+        # mais attention: open_only est bloquant (boucle while). 
+        # C'est ce qu'on veut : un thread qui vit sa vie tant que le navigateur est ouvert.
+        asyncio.create_task(asyncio.to_thread(launch_browser_task))
+        
+        return {"status": "success", "message": f"Navigateur lancé pour {request.email}"}
+        
+    except Exception as e:
+        print(f"[API] Erreur ouverture compte: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+        if manager.bot_instance:
+             return {"status": "busy", "message": "Un bot est déjà en cours d'exécution"}
+            
+        # 3. Lancer l'ouverture en tâche de fond
+        loop = asyncio.get_event_loop()
+        
+        def ws_callback(message):
+             asyncio.run_coroutine_threadsafe(manager.broadcast(message), loop)
+        
+        poster = LBCPoster(account=target_account, ws_callback=ws_callback)
+        manager.bot_instance = poster
+        
+        # Wrapper pour exécuter et nettoyer
+        async def run_open_only():
+            try:
+                await loop.run_in_executor(None, poster.open_only)
+            except Exception as e:
+                print(f"[Open] Erreur : {e}")
+            finally:
+                manager.bot_instance = None
+                await manager.broadcast({"type": "bot_stopped", "result": "SESSION_CLOSED"})
+                
+        asyncio.create_task(run_open_only())
+        
+        return {"status": "success", "message": f"Ouverture du compte {request.email}..."}
+        
+    except Exception as e:
+        print(f"[API] Erreur open-account: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Endpoints de configuration
 @app.get("/api/config")

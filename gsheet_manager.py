@@ -86,9 +86,64 @@ def mark_ad_as_published(sheet, row_number):
         print(f"   [GSheet] Mise à jour ligne {row_number}, col {col_index} -> 'FAIT'")
         sheet.update_cell(row_number, col_index, "FAIT")
         print("   [GSheet] Mise à jour effectuée.")
+        print(f"   [GSheet] Mise à jour effectuée.")
     except Exception as e:
         print(f"ERROR Update Sheet: {e}")
 
-if __name__ == "__main__":
-    # Test rapide si lancé directement
-    pass
+def get_accounts(sheet_name):
+    """
+    Lit l'onglet 'COMPTES' du Google Sheet et retourne la liste des comptes.
+    Retourne une liste de dicts: [{'ID', 'Email', 'Mail_Password', 'LBC_Password', 'IMAP_Email', 'IMAP_Password'}]
+    """
+    print(f"   [GSheet] Lecture de l'onglet 'COMPTES'...")
+    try:
+        creds = ServiceAccountCredentials.from_json_keyfile_name(CREDENTIALS_FILE, SCOPE)
+        client = gspread.authorize(creds)
+        
+        # Ouvrir le spreadsheet
+        if "http" in sheet_name:
+            sh = client.open_by_url(sheet_name)
+        else:
+            sh = client.open(sheet_name)
+            
+        # Essayer de trouver l'onglet 'COMPTES'
+        try:
+            worksheet = sh.worksheet("COMPTES")
+        except gspread.WorksheetNotFound:
+            print("   [GSheet] Onglet 'COMPTES' non trouvé. Création...")
+            # Créer l'onglet s'il n'existe pas avec les headers
+            worksheet = sh.add_worksheet(title="COMPTES", rows=100, cols=4)
+            worksheet.append_row(["ID", "IMAP_Email", "IMAP_Password", "LBC_Password"])
+            print("   [GSheet] Onglet 'COMPTES' créé. Veuillez le remplir.")
+            return []
+            
+        all_records = worksheet.get_all_records()
+        
+        # Mapping pour adapter aux clés attendues par le reste du code
+        cleaned_records = []
+        for record in all_records:
+            # On mappe IMAP_Email -> Email (pour que l'app continue de marcher)
+            # et IMAP_Password -> Mail_Password
+            
+            # Vérification des clés dans le record (insensible à la casse si possible, mais gspread retourne des clés précises)
+            # Ici on suppose que le user a mis les bons headers ou que get_all_records utilise la première ligne
+            
+            # Gestion souple: si l'user a gardé 'Email' ou mis 'IMAP_Email'
+            email = record.get('IMAP_Email') or record.get('Email')
+            pwd = record.get('IMAP_Password') or record.get('Mail_Password')
+            
+            if email:
+                new_record = {
+                    'ID': record.get('ID'),
+                    'Email': str(email).strip(),
+                    'Mail_Password': str(pwd).strip(),
+                    'LBC_Password': str(record.get('LBC_Password')).strip()
+                }
+                cleaned_records.append(new_record)
+        
+        print(f"   [GSheet] {len(cleaned_records)} compte(s) trouvé(s).")
+        return cleaned_records
+        
+    except Exception as e:
+        print(f"ERROR Lecture Comptes: {e}")
+        return []

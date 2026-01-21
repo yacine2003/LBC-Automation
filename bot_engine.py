@@ -505,6 +505,90 @@ class LBCPoster:
         
         return f"ACCOUNT_COMPLETE_{ads_published}_ADS"
     
+    def open_only(self):
+        """
+        Ouvre simplement le navigateur et se connecte au compte.
+        Laisse le navigateur ouvert pour que l'utilisateur puisse interagir.
+        """
+        print(f"🔓 OUVERTURE DE SESSION : {self.email}")
+        self.log(f"Ouverture compte : {self.email}", 'info')
+        
+        # Générer un nom de fichier de session unique basé sur l'email
+        account_cookie_file = str(BASE_PATH / get_session_filename(self.email))
+        
+        with sync_playwright() as p:
+            print("[Browser] Launching for open session...")
+            browser = p.chromium.launch(
+                headless=False,
+                args=["--disable-blink-features=AutomationControlled"]
+            )
+            context_args = {
+                "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                "viewport": {"width": 1280, "height": 720},
+                "locale": "fr-FR",
+                "permissions": []
+            }
+
+            # Charger la session existante si elle existe
+            if os.path.exists(account_cookie_file):
+                print(f"[Session] Chargement session pour {self.email}")
+                context = browser.new_context(storage_state=account_cookie_file, **context_args)
+            else:
+                print(f"[Session] Nouvelle session pour {self.email}")
+                context = browser.new_context(**context_args)
+
+            try:
+                from playwright_stealth import stealth_sync
+                page = context.new_page()
+                stealth_sync(page)
+            except:
+                page = context.new_page()
+
+            # Aller sur la page de login ou d'accueil
+            try:
+                print(f"[Nav] Vers {LOGIN_URL}")
+                page.goto(LOGIN_URL, timeout=60000)
+                page.wait_for_load_state("domcontentloaded")
+                
+                self.random_sleep(1, 2)
+                self.handle_cookies(page)
+                
+                # Vérifier si on est déjà connecté
+                if "connexion" in page.url or "login" in page.url:
+                    print("[Login] Connexion requise...")
+                    self.perform_login(page)
+                    
+                    # Sauvegarder la session après connexion
+                    context.storage_state(path=account_cookie_file)
+                    print(f"[Session] Session sauvegardée pour {self.email}")
+                else:
+                    print("[Login] Déjà connecté (session valide).")
+                
+                print(f"✅ {self.email} ouvert avec succès !")
+                self.log(f"Compte ouvert : {self.email}", 'success')
+                self.send_ws_message('status', message=f"Compte ouvert : {self.email}")
+                
+                # Boucle de maintien en vie
+                print("[Hold] Navigateur ouvert. En attente d'arrêt...")
+                while not self._check_should_stop():
+                    # Vérifier si le navigateur est toujours ouvert
+                    if not browser.contexts:
+                        print("[Browser] Navigateur fermé manuellement.")
+                        break
+                    time.sleep(1)
+                    
+            except Exception as e:
+                print(f"❌ Erreur lors de l'ouverture : {e}")
+                self.log(f"Erreur ouverture : {e}", 'error')
+            finally:
+                if not browser.contexts:
+                    print("[Browser] Déjà fermé.")
+                else:
+                    print("[Browser] Fermeture du navigateur...")
+                    browser.close()
+        
+        return "SESSION_CLOSED"
+    
     def publish_single_ad(self, ad_data, row_num, sheet, streaming_callback=None):
         """
         Publie une seule annonce sur LeBonCoin

@@ -242,8 +242,13 @@
         }
 
         @keyframes shimmer {
-            0% { left: -100%; }
-            100% { left: 100%; }
+            0% {
+                left: -100%;
+            }
+
+            100% {
+                left: 100%;
+            }
         }
 
         .captcha-alert.active {
@@ -251,11 +256,14 @@
         }
 
         @keyframes pulse-alert {
-            0%, 100% { 
+
+            0%,
+            100% {
                 opacity: 1;
                 box-shadow: inset 0 0 0 0 rgba(255, 255, 255, 0);
             }
-            50% { 
+
+            50% {
                 opacity: 0.95;
                 box-shadow: inset 0 0 20px 0 rgba(255, 255, 255, 0.1);
             }
@@ -268,9 +276,19 @@
         }
 
         @keyframes shake {
-            0%, 100% { transform: rotate(0deg) scale(1); }
-            25% { transform: rotate(-8deg) scale(1.05); }
-            75% { transform: rotate(8deg) scale(1.05); }
+
+            0%,
+            100% {
+                transform: rotate(0deg) scale(1);
+            }
+
+            25% {
+                transform: rotate(-8deg) scale(1.05);
+            }
+
+            75% {
+                transform: rotate(8deg) scale(1.05);
+            }
         }
 
         .captcha-text {
@@ -337,6 +355,7 @@
                 opacity: 0;
                 transform: translateY(10px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
@@ -375,11 +394,14 @@
         }
 
         @keyframes pulse-log {
-            0%, 100% { 
+
+            0%,
+            100% {
                 opacity: 1;
                 transform: scale(1);
             }
-            50% { 
+
+            50% {
                 opacity: 0.85;
                 transform: scale(0.99);
             }
@@ -420,10 +442,13 @@
         }
 
         @keyframes pulse {
-            0%, 100% {
+
+            0%,
+            100% {
                 opacity: 1;
                 transform: scale(1);
             }
+
             50% {
                 opacity: 0.7;
                 transform: scale(1.1);
@@ -452,6 +477,168 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
         }
+
+        /* Accounts Table */
+        .accounts-section {
+            padding: 0 40px 30px;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .accounts-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 8px;
+            margin-top: 20px;
+        }
+
+        .accounts-table th {
+            text-align: left;
+            padding: 12px 20px;
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .accounts-table td {
+            background: white;
+            padding: 16px 20px;
+            font-size: 15px;
+            color: #1e293b;
+            border: 1px solid rgba(0, 0, 0, 0.04);
+            transition: all 0.2s;
+        }
+
+        .accounts-table tr td:first-child {
+            border-radius: 12px 0 0 12px;
+            font-weight: 500;
+        }
+
+        .accounts-table tr td:last-child {
+            border-radius: 0 12px 12px 0;
+            text-align: right;
+        }
+
+        .accounts-table tr:hover td {
+            background: #f8fafc;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border-color: rgba(99, 102, 241, 0.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        .btn-open {
+            background: rgba(99, 102, 241, 0.1);
+            color: #6366f1;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-open:hover {
+            background: #6366f1;
+            color: white;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-card {
+            background: white;
+            padding: 32px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            transform: translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            text-align: center;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: translateY(0);
+        }
+
+        .modal-icon {
+            font-size: 48px;
+            margin-bottom: 20px;
+            display: inline-block;
+            animation: bounce 2s infinite;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            color: #1e293b;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .modal-text {
+            color: #64748b;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn-modal {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-cancel {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .btn-cancel:hover {
+            background: #e2e8f0;
+            color: #475569;
+        }
+
+        .btn-confirm {
+            background: #6366f1;
+            color: white;
+        }
+
+        .btn-confirm:hover {
+            background: #4f46e5;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
     </style>
 </head>
 
@@ -463,63 +650,183 @@
             <a href="/config-page" class="config-link">⚙️ Configuration</a>
         </div>
 
-        <div class="controls">
-            <button id="start-btn" class="btn btn-start">▶ DÉMARRER</button>
-            <button id="stop-btn" class="btn btn-stop" style="display: none;">⏹ ARRÊTER</button>
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs"
+            style="display: flex; gap: 10px; padding: 0 40px; margin-bottom: 20px; border-bottom: 1px solid rgba(0,0,0,0.05);">
+            <button class="tab-btn active" data-tab="view-bot"
+                style="padding: 12px 24px; border: none; background: none; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s;">
+                🤖 Contrôle Bot
+            </button>
+            <button class="tab-btn" data-tab="view-inbox"
+                style="padding: 12px 24px; border: none; background: none; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s;">
+                📬 Boîte de Réception
+                <span class="badge" id="nav-badge"
+                    style="background: #ef4444; color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px; display: none;">0</span>
+            </button>
+        </div>
 
-            <div class="status">
-                <div class="status-text">
-                    <span class="connection-indicator" id="ws-indicator"></span>
-                    Connexion WebSocket
+        <!-- VIEW BOT -->
+        <div id="view-bot" class="view-section">
+            <div class="controls">
+                <button id="start-btn" class="btn btn-start">▶ DÉMARRER</button>
+                <button id="stop-btn" class="btn btn-stop" style="display: none;">⏹ ARRÊTER</button>
+
+                <div class="status">
+                    <div class="status-text">
+                        <span class="connection-indicator" id="ws-indicator"></span>
+                        Connexion WebSocket
+                    </div>
+                    <div class="status-value" id="ws-status">Déconnecté</div>
                 </div>
-                <div class="status-value" id="ws-status">Déconnecté</div>
+
+                <div class="status">
+                    <div class="status-text">État du Bot</div>
+                    <div class="status-value" id="bot-status">Prêt à démarrer</div>
+                </div>
             </div>
 
-            <div class="status">
-                <div class="status-text">État du Bot</div>
-                <div class="status-value" id="bot-status">Prêt à démarrer</div>
+            <!-- Statistiques de session -->
+            <div class="stats-grid" id="stats-section">
+                <div class="stat-card">
+                    <div class="stat-label">Annonces Publiées</div>
+                    <div class="stat-value success" id="stat-published">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">En Cours</div>
+                    <div class="stat-value" id="stat-current">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Temps Écoulé</div>
+                    <div class="stat-value" id="stat-time">00:00</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Statut</div>
+                    <div class="stat-value warning" id="stat-status">Prêt</div>
+                </div>
+            </div>
+
+            <!-- Alerte Captcha -->
+            <div class="captcha-alert" id="captcha-alert">
+                <div class="captcha-icon">🚨</div>
+                <div class="captcha-text">
+                    <h3>⚠️ CAPTCHA DÉTECTÉ !</h3>
+                    <p>Veuillez résoudre le captcha manuellement dans le navigateur minimisé (cliquez sur l'icône
+                        Chromium)
+                    </p>
+                </div>
+            </div>
+
+            <!-- Zone de logs -->
+            <div class="logs-container" id="logs-container">
+                <div class="placeholder" id="logs-placeholder">
+                    <h2>📋 Logs en temps réel</h2>
+                    <p>Les logs de publication apparaîtront ici une fois le bot démarré</p>
+                </div>
             </div>
         </div>
 
-        <!-- Statistiques de session -->
-        <div class="stats-grid" id="stats-section">
-            <div class="stat-card">
-                <div class="stat-label">Annonces Publiées</div>
-                <div class="stat-value success" id="stat-published">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">En Cours</div>
-                <div class="stat-value" id="stat-current">-</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Temps Écoulé</div>
-                <div class="stat-value" id="stat-time">00:00</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Statut</div>
-                <div class="stat-value warning" id="stat-status">Prêt</div>
-            </div>
-        </div>
+        <!-- VIEW INBOX -->
+        <div id="view-inbox" class="view-section" style="display: none;">
+            <div class="accounts-section">
+                <h2
+                    style="color: #475569; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    📬 Boîte de Réception Unifiée
+                    <span class="badge"
+                        style="background: #e2e8f0; color: #64748b; padding: 4px 10px; border-radius: 20px; font-size: 12px;"
+                        id="inbox-count">0</span>
+                </h2>
 
-        <!-- Alerte Captcha -->
-        <div class="captcha-alert" id="captcha-alert">
-            <div class="captcha-icon">🚨</div>
-            <div class="captcha-text">
-                <h3>⚠️ CAPTCHA DÉTECTÉ !</h3>
-                <p>Veuillez résoudre le captcha manuellement dans le navigateur minimisé (cliquez sur l'icône Chromium)</p>
-            </div>
-        </div>
+                <!-- Category Filter Tabs -->
+                <div style="display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap;">
+                    <button data-category="all" class="category-btn active"
+                        style="padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; background: #6366f1; color: white; transition: all 0.2s;">
+                        📧 Tous <span id="count-all"
+                            style="background: rgba(255,255,255,0.3); padding: 2px 6px; border-radius: 10px; font-size: 11px; margin-left: 4px;">0</span>
+                    </button>
+                    <button data-category="messages" class="category-btn"
+                        style="padding: 8px 16px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; font-size: 13px; background: white; color: #475569; transition: all 0.2s;">
+                        💬 Messages <span id="count-messages"
+                            style="background: #3b82f6; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; margin-left: 4px; display: none;">0</span>
+                    </button>
+                    <button data-category="en_ligne" class="category-btn"
+                        style="padding: 8px 16px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; font-size: 13px; background: white; color: #475569; transition: all 0.2s;">
+                        ✅ En ligne <span id="count-en_ligne"
+                            style="background: #22c55e; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; margin-left: 4px; display: none;">0</span>
+                    </button>
+                    <button data-category="refusees" class="category-btn"
+                        style="padding: 8px 16px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; font-size: 13px; background: white; color: #475569; transition: all 0.2s;">
+                        ❌ Refusées <span id="count-refusees"
+                            style="background: #ef4444; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; margin-left: 4px; display: none;">0</span>
+                    </button>
+                    <button data-category="supprimees" class="category-btn"
+                        style="padding: 8px 16px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; font-size: 13px; background: white; color: #475569; transition: all 0.2s;">
+                        🗑️ Supprimées <span id="count-supprimees"
+                            style="background: #f59e0b; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; margin-left: 4px; display: none;">0</span>
+                    </button>
+                </div>
 
-        <!-- Zone de logs -->
-        <div class="logs-container" id="logs-container">
-            <div class="placeholder" id="logs-placeholder">
-                <h2>📋 Logs en temps réel</h2>
-                <p>Les logs de publication apparaîtront ici une fois le bot démarré</p>
+                <div style="overflow-x: auto;">
+                    <table class="accounts-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 150px;">Date</th>
+                                <th>Sujet & Extrait</th>
+                                <th style="width: 200px;">Compte</th>
+                                <th style="width: 120px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inbox-body">
+                            <!-- Rempli par JS -->
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
 
+    <style>
+        .tab-btn.active {
+            color: #6366f1 !important;
+            border-bottom-color: #6366f1 !important;
+        }
+
+        .tab-btn:hover {
+            color: #4f46e5 !important;
+        }
+
+        .category-btn.active {
+            background: #6366f1 !important;
+            color: white !important;
+            border: none !important;
+        }
+
+        .category-btn:hover:not(.active) {
+            background: #f1f5f9 !important;
+        }
+    </style>
+
     <script src="/static/app.js"></script>
+    <script src="/static/accounts.js"></script>
+    <script>
+        // Simple Tab Switching Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('.tab-btn');
+            const views = document.querySelectorAll('.view-section');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Remove active class
+                    tabs.forEach(t => t.classList.remove('active'));
+                    views.forEach(v => v.style.display = 'none');
+
+                    // Add active
+                    tab.classList.add('active');
+                    const targetId = tab.getAttribute('data-tab');
+                    document.getElementById(targetId).style.display = 'block';
+                });
+            });
+        });
+    </script>
 </body>
 
 </html>
