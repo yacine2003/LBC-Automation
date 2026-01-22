@@ -505,23 +505,52 @@ class LBCPoster:
         
         return f"ACCOUNT_COMPLETE_{ads_published}_ADS"
     
-    def open_only(self):
+    def open_only(self, destination_url=None):
         """
         Ouvre simplement le navigateur et se connecte au compte.
         Laisse le navigateur ouvert pour que l'utilisateur puisse interagir.
+        
+        Args:
+            destination_url: URL de destination après connexion (optionnel).
+                           Par défaut, va sur la messagerie Leboncoin.
+                           Peut être une URL de conversation spécifique.
         """
-        print(f"🔓 OUVERTURE DE SESSION : {self.email}")
-        self.log(f"Ouverture compte : {self.email}", 'info')
+        # URL par défaut : messagerie Leboncoin
+        target_url = destination_url or "https://www.leboncoin.fr/boutique/dashboard/messages"
+        
+        if destination_url:
+            print(f"🔓 OUVERTURE CONVERSATION : {self.email}")
+            print(f"   -> URL: {destination_url}")
+        else:
+            print(f"🔓 OUVERTURE DE SESSION : {self.email}")
         
         # Générer un nom de fichier de session unique basé sur l'email
         account_cookie_file = str(BASE_PATH / get_session_filename(self.email))
         
+        # Playwright - utiliser Chrome channel au lieu de Chromium (pour éviter les crash Rosetta sur ARM Mac)
+        print("[DEBUG] Avant sync_playwright()")
         with sync_playwright() as p:
-            print("[Browser] Launching for open session...")
-            browser = p.chromium.launch(
-                headless=False,
-                args=["--disable-blink-features=AutomationControlled"]
-            )
+            print("[Browser] Launching Chrome...")
+            try:
+                browser = p.chromium.launch(
+                    channel="chrome",  # Utilise Google Chrome au lieu de Chromium
+                    headless=False,
+                    args=["--disable-blink-features=AutomationControlled"]
+                )
+                print("[Browser] ✅ Chrome lancé")
+            except Exception as launch_err:
+                print(f"[Browser] ❌ Erreur lancement Chrome: {launch_err}")
+                # Fallback sur Chromium si Chrome n'est pas installé
+                print("[Browser] Tentative avec Chromium...")
+                try:
+                    browser = p.chromium.launch(
+                        headless=False,
+                        args=["--disable-blink-features=AutomationControlled"]
+                    )
+                    print("[Browser] ✅ Chromium lancé")
+                except:
+                    raise launch_err
+            
             context_args = {
                 "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                 "viewport": {"width": 1280, "height": 720},
@@ -529,63 +558,87 @@ class LBCPoster:
                 "permissions": []
             }
 
-            # Charger la session existante si elle existe
+            # Charger la session spécifique à ce compte
             if os.path.exists(account_cookie_file):
-                print(f"[Session] Chargement session pour {self.email}")
+                print(f"[Session] Chargement session pour {self.email} ({account_cookie_file})")
                 context = browser.new_context(storage_state=account_cookie_file, **context_args)
             else:
                 print(f"[Session] Nouvelle session pour {self.email}")
                 context = browser.new_context(**context_args)
 
+            print("[Page] Création de la page...")
             try:
                 from playwright_stealth import stealth_sync
                 page = context.new_page()
                 stealth_sync(page)
+                print("[Page] ✅ Page créée avec stealth")
             except:
                 page = context.new_page()
+                print("[Page] ✅ Page créée sans stealth")
 
-            # Aller sur la page de login ou d'accueil
             try:
-                print(f"[Nav] Vers {LOGIN_URL}")
-                page.goto(LOGIN_URL, timeout=60000)
+                # Navigation vers la destination
+                print(f"[Nav] Vers {target_url}")
+                page.goto(target_url, timeout=60000)
                 page.wait_for_load_state("domcontentloaded")
+                print("[Nav] ✅ Page chargée")
                 
-                self.random_sleep(1, 2)
+                self.random_sleep(2, 4)
                 self.handle_cookies(page)
                 
-                # Vérifier si on est déjà connecté
-                if "connexion" in page.url or "login" in page.url:
+                # Vérifier si on est redirigé vers la page de connexion
+                if "connexion" in page.url or "login" in page.url or "se-connecter" in page.url:
                     print("[Login] Connexion requise...")
                     self.perform_login(page)
                     
                     # Sauvegarder la session après connexion
                     context.storage_state(path=account_cookie_file)
                     print(f"[Session] Session sauvegardée pour {self.email}")
+                    
+                    # Après login, aller vers la destination finale
+                    print(f"[Nav] Redirection vers {target_url}")
+                    page.goto(target_url, timeout=60000)
+                    page.wait_for_load_state("domcontentloaded")
+                    self.random_sleep(1, 2)
+                    self.handle_cookies(page)
                 else:
                     print("[Login] Déjà connecté (session valide).")
                 
-                print(f"✅ {self.email} ouvert avec succès !")
-                self.log(f"Compte ouvert : {self.email}", 'success')
-                self.send_ws_message('status', message=f"Compte ouvert : {self.email}")
+                if destination_url:
+                    print(f"✅ {self.email} - Conversation ouverte !")
+                else:
+                    print(f"✅ {self.email} - Messagerie ouverte !")
                 
-                # Boucle de maintien en vie
-                print("[Hold] Navigateur ouvert. En attente d'arrêt...")
-                while not self._check_should_stop():
-                    # Vérifier si le navigateur est toujours ouvert
-                    if not browser.contexts:
-                        print("[Browser] Navigateur fermé manuellement.")
+                # Boucle de maintien en vie - le navigateur reste ouvert
+                print("[Hold] Navigateur ouvert. Vous pouvez interagir. Fermez le navigateur pour terminer.")
+                print("[Hold] Entrée dans la boucle while...")
+                while True:
+                    try:
+                        # Vérifier si le navigateur est toujours ouvert
+                        if not browser.contexts:
+                            print("[Browser] Navigateur fermé.")
+                            break
+                        if self._check_should_stop():
+                            print("[Browser] Arrêt demandé.")
+                            break
+                    except Exception as loop_err:
+                        print(f"[Hold] Erreur dans la boucle: {loop_err}")
                         break
                     time.sleep(1)
-                    
+                
+                print("[Hold] Sorti de la boucle while")
+                
             except Exception as e:
-                print(f"❌ Erreur lors de l'ouverture : {e}")
-                self.log(f"Erreur ouverture : {e}", 'error')
+                print(f"❌ Erreur : {e}")
+                import traceback
+                traceback.print_exc()
             finally:
-                if not browser.contexts:
-                    print("[Browser] Déjà fermé.")
-                else:
-                    print("[Browser] Fermeture du navigateur...")
+                print("[Browser] Fermeture du navigateur...")
+                try:
                     browser.close()
+                except:
+                    pass
+                print("[Browser] Navigateur fermé")
         
         return "SESSION_CLOSED"
     

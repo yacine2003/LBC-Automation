@@ -132,6 +132,10 @@ function renderInbox(emails) {
         const dateStr = dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) +
             ' <small style="color:#94a3b8">' + dateObj.toLocaleDateString('fr-FR') + '</small>';
 
+        // Escape conversation URL for safe HTML attribute
+        const conversationUrl = email.conversation_url || '';
+        const escapedUrl = conversationUrl.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        
         tr.innerHTML = `
             <td style="color: #64748b; font-size: 13px;">${dateStr}</td>
             <td>
@@ -149,7 +153,7 @@ function renderInbox(emails) {
                 </span>
             </td>
             <td>
-                <button class="btn-open" onclick="confirmOpen('${email.account_email}')">
+                <button class="btn-open" onclick="confirmOpen('${email.account_email}', '${escapedUrl}')">
                     Ouvrir ↗
                 </button>
             </td>
@@ -159,20 +163,25 @@ function renderInbox(emails) {
 }
 
 // Global function required for onclick attribute
-window.confirmOpen = function (email) {
-    currentEmailToOpen = email;
-    const modal = document.getElementById('security-modal');
-    if (modal) {
-        modal.classList.add('active');
-    }
+window.confirmOpen = function (email, conversationUrl = '') {
+    console.log('[DEBUG] confirmOpen called with:', email, 'URL:', conversationUrl);
+    // Appel direct sans modal de confirmation
+    openAccount(email, conversationUrl);
 }
 
-async function openAccount(email) {
+async function openAccount(email, conversationUrl = '') {
+    console.log('[DEBUG] openAccount called with:', email, 'URL:', conversationUrl);
+
+    const logMessage = conversationUrl 
+        ? `Ouverture de la conversation pour ${email}...`
+        : `Ouverture du compte ${email}...`;
+    
     if (typeof addLog === 'function') {
-        addLog(`Ouverture du compte ${email}...`, 'info');
+        addLog(logMessage, 'info');
     }
 
     try {
+        console.log('[DEBUG] Sending POST to /api/open-account');
         const response = await fetch('/api/open-account', {
             method: 'POST',
             headers: {
@@ -180,15 +189,21 @@ async function openAccount(email) {
             },
             body: JSON.stringify({
                 email: email,
-                ip_confirmed: true
+                ip_confirmed: true,
+                conversation_url: conversationUrl || null
             })
         });
 
+        console.log('[DEBUG] Response received:', response.status);
         const data = await response.json();
+        console.log('[DEBUG] Response data:', data);
 
         if (response.ok) {
             if (typeof addLog === 'function') {
-                addLog(`✅ Navigateur lancé pour ${email}`, 'success');
+                const successMsg = conversationUrl 
+                    ? `✅ Navigateur lancé vers la conversation pour ${email}`
+                    : `✅ Navigateur lancé pour ${email}`;
+                addLog(successMsg, 'success');
             }
         } else {
             if (typeof addLog === 'function') {

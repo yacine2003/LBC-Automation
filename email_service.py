@@ -3,10 +3,42 @@ from imap_tools import MailBox, AND
 from datetime import datetime, timedelta
 import traceback
 import random
+import re
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+def extract_conversation_url(email_body):
+    """
+    Extracts the LeBonCoin conversation URL from an email body.
+    Returns the URL if found, None otherwise.
+    """
+    if not email_body:
+        return None
+    
+    # Patterns for LeBonCoin conversation URLs
+    patterns = [
+        # Direct conversation link
+        r'https?://www\.leboncoin\.fr/lm/conversation/[^\s"<>\'\)]+',
+        # Message/reply links
+        r'https?://www\.leboncoin\.fr/[^\s"<>\'\)]*message[^\s"<>\'\)]*',
+        # Discussion links
+        r'https?://www\.leboncoin\.fr/[^\s"<>\'\)]*discussion[^\s"<>\'\)]*',
+        # Generic leboncoin reply/answer links
+        r'https?://www\.leboncoin\.fr/[^\s"<>\'\)]*repondre[^\s"<>\'\)]*',
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, email_body, re.IGNORECASE)
+        if match:
+            url = match.group(0)
+            # Clean up the URL (remove trailing punctuation, tracking params etc.)
+            url = url.rstrip('.,;:!?)')
+            logger.info(f"Found conversation URL: {url}")
+            return url
+    
+    return None
 
 def get_mock_emails():
     """Generates fake emails for testing purposes."""
@@ -75,6 +107,14 @@ def fetch_recent_emails(accounts, limit_per_account=20):
                     else:
                         category = "autres"
                     
+                    # Get full email content for URL extraction
+                    full_body = msg.text or msg.html or ""
+                    
+                    # Extract conversation URL for message notifications
+                    conversation_url = None
+                    if category == "messages":
+                        conversation_url = extract_conversation_url(full_body)
+                    
                     email_data = {
                         'id': msg.uid,
                         'account_id': account_id,
@@ -84,7 +124,8 @@ def fetch_recent_emails(accounts, limit_per_account=20):
                         'date': msg.date.isoformat(),
                         'snippet': msg.text[:200] if msg.text else (msg.html[:200] if msg.html else ""),
                         'is_seen': '\\Seen' in msg.flags,
-                        'category': category
+                        'category': category,
+                        'conversation_url': conversation_url
                     }
                     all_emails.append(email_data)
                     count += 1

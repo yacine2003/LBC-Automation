@@ -14,6 +14,7 @@ from pathlib import Path
 import importlib.util
 import importlib
 import sys
+import subprocess
 from gsheet_manager import get_accounts
 from email_service import fetch_recent_emails
 from config import SHEET_NAME
@@ -46,11 +47,6 @@ class ConnectionManager:
                 pass
 
 manager = ConnectionManager()
-
-# Modèle pour l'ouverture de compte
-class OpenAccountRequest(BaseModel):
-    email: str
-    ip_confirmed: bool = False
 
 # Modèle de configuration
 class AccountCredentials(BaseModel):
@@ -127,14 +123,18 @@ async def get_emails_list():
 class OpenAccountRequest(BaseModel):
     email: str
     ip_confirmed: bool = False
+    conversation_url: str = None  # URL de conversation LeBonCoin (optionnel)
 
 @app.post("/api/open-account")
 async def open_account_endpoint(request: OpenAccountRequest):
-    """Ouvre un navigateur pour le compte spécifié"""
+    """Ouvre un navigateur pour le compte spécifié, optionnellement vers une conversation"""
     if not request.ip_confirmed:
         raise HTTPException(status_code=400, detail="Confirmation IP requise")
     
-    print(f"[API] Demande ouverture compte : {request.email}")
+    if request.conversation_url:
+        print(f"[API] Demande ouverture conversation pour {request.email}: {request.conversation_url}")
+    else:
+        print(f"[API] Demande ouverture compte : {request.email}")
     
     # 1. Récupérer les identifiants depuis le Sheet
     try:
@@ -164,51 +164,40 @@ async def open_account_endpoint(request: OpenAccountRequest):
         if not target_account:
             raise HTTPException(status_code=404, detail=f"Compte {request.email} non trouvé dans l'onglet COMPTES du Google Sheet")
             
-        # 2. Lancer le navigateur en tâche de fond
-        loop = asyncio.get_event_loop()
+        # 2. Lancer le navigateur dans un processus séparé (pour éviter les conflits asyncio/playwright)
+        destination_url = request.conversation_url  # None si pas de conversation spécifique
         
-        def launch_browser_task():
-            poster = LBCPoster(account=target_account)
-            poster.open_only()
-            
-        # On utilise to_thread pour ne pas bloquer l'event loop, 
-        # mais attention: open_only est bloquant (boucle while). 
-        # C'est ce qu'on veut : un thread qui vit sa vie tant que le navigateur est ouvert.
-        asyncio.create_task(asyncio.to_thread(launch_browser_task))
+        # Préparer les arguments
+        import json
+        account_json = json.dumps(target_account)
         
-        return {"status": "success", "message": f"Navigateur lancé pour {request.email}"}
+        # Construire la commande
+        helper_script = str(BASE_PATH / "open_browser_helper.py")
+        cmd = [sys.executable, helper_script, account_json]
+        if destination_url:
+            cmd.append(destination_url)
+        
+        print(f"[API] Lancement processus pour {request.email}")
+        print(f"[API] Commande: {' '.join(cmd[:2])} <account_data> {destination_url or '(default)'}")
+        
+        # Lancer en subprocess détaché (ne bloque pas FastAPI)
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1
+        )
+        
+        print(f"[API] Processus lancé (PID: {process.pid}) pour {request.email}")
+        
+        msg = f"Navigateur lancé vers la conversation pour {request.email}" if destination_url else f"Navigateur lancé pour {request.email}"
+        return {"status": "success", "message": msg, "pid": process.pid}
         
     except Exception as e:
         print(f"[API] Erreur ouverture compte: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-        if manager.bot_instance:
-             return {"status": "busy", "message": "Un bot est déjà en cours d'exécution"}
-            
-        # 3. Lancer l'ouverture en tâche de fond
-        loop = asyncio.get_event_loop()
-        
-        def ws_callback(message):
-             asyncio.run_coroutine_threadsafe(manager.broadcast(message), loop)
-        
-        poster = LBCPoster(account=target_account, ws_callback=ws_callback)
-        manager.bot_instance = poster
-        
-        # Wrapper pour exécuter et nettoyer
-        async def run_open_only():
-            try:
-                await loop.run_in_executor(None, poster.open_only)
-            except Exception as e:
-                print(f"[Open] Erreur : {e}")
-            finally:
-                manager.bot_instance = None
-                await manager.broadcast({"type": "bot_stopped", "result": "SESSION_CLOSED"})
-                
-        asyncio.create_task(run_open_only())
-        
-        return {"status": "success", "message": f"Ouverture du compte {request.email}..."}
-        
-    except Exception as e:
-        print(f"[API] Erreur open-account: {e}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 # Endpoints de configuration
